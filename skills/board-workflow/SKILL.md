@@ -70,7 +70,7 @@ Everywhere below, **In Progress** and **QA** mean the mapped statuses for this b
 Take the **top card in In Progress**. Open its issue and read the description and **every comment, oldest to newest**, before writing any code.
 
 Comments come in two kinds:
-- **QA comments** are this workflow's handoffs. Their title starts with a QA number, like `## QA-001: Ready for QA`.
+- **QA comments** are this workflow's handoffs. Their title starts with a QA number, like `## QA-001: Idle toast after auto-pause`.
 - **Comments without a QA number** come from a tester, the user or a teammate.
 
 The comments decide what kind of pickup this is:
@@ -78,9 +78,9 @@ The comments decide what kind of pickup this is:
 - **New card:** there's no QA comment yet. Do the whole task. Comments without a QA number are extra instructions for it.
 - **Returned from QA (revision):** there's at least one QA comment. Find the **latest** one, say QA-002. The comments without a QA number posted after it are the tester's feedback: what failed or what needs changing. Fix **only that**. The rest of the task is already done and committed, so don't redo it. If the feedback is unclear, or no comment came after the latest QA comment, ask the user what failed before changing anything.
 
-In a revision, the commit (step 4) is a `fix` for what the tester reported, for example `fix(timer): show idle toast after auto-pause` with `Fixes QA-002 feedback on #2` in the body. The next QA comment (step 5) gets the next number, QA-003, and covers only the fixes.
+In a revision, the commit (step 4) is a `fix` for what the tester reported, for example `fix(timer): show idle toast after auto-pause` with `QA-002 feedback. Refs #2` in the body. The next QA comment (step 5) gets the next number, QA-003, and covers only the fixes.
 
-If the card's ask is too vague to build without guessing something that matters (behavior, data loss, money), ask one short question first. Otherwise pick the sensible default and write that choice in the QA comment.
+If the card's ask is too vague to build without guessing something that matters (behavior, data loss, money), ask one short question first. Otherwise pick the sensible default and put it on the QA comment's `Note:` line.
 
 ## 2. Execute
 
@@ -91,19 +91,21 @@ Do the task in the repo. Follow the repo's own instructions (CLAUDE.md, AGENTS.m
 Run the **ponytail-audit** skill (from the ponytail plugin) scoped to what this card touched: the changed files plus their callers, not the whole repo.
 
 - **Fix now:** anything critical or must-change in the card's code: bugs, security holes, data loss, things that break under real load, risky logic with no test. Then re-run typecheck, lint and tests, and audit the fixed area once more.
-- **Don't fix:** suggestions such as lean or speed nits, and findings in code the card didn't touch. List them in the QA comment under "Audit notes" instead of growing the card's scope.
-- **Not running in Claude?** ponytail is a Claude plugin. In other agents (OpenCode, Codex, …), skip the audit and write "Audit skipped: ponytail is Claude-only" in the QA comment.
+- **Don't fix:** suggestions such as lean or speed nits, and findings in code the card didn't touch. List them in your chat report (step 6) instead of growing the card's scope.
+- **Not running in Claude?** ponytail is a Claude plugin. In other agents (OpenCode, Codex, …), skip the audit and say so in your chat report.
 - **Ponytail missing in Claude?** If the `ponytail-audit` skill isn't available, stop and ask the user for permission to install the ponytail plugin for this workflow. Don't install it without a yes.
   - **Yes:** if the `claude` CLI works, run `claude plugin marketplace add DietrichGebert/ponytail`, then `claude plugin install ponytail@ponytail`. Otherwise add the marketplace `{"ponytail": {"source": {"source": "github", "repo": "DietrichGebert/ponytail"}}}` under `extraKnownMarketplaces` and `"ponytail@ponytail": true` under `enabledPlugins` in `~/.claude/settings.json`, keeping every existing entry. The plugin loads in the next session, so tell the user to restart Claude, and run the audit for this card after the restart.
-  - **No:** skip the audit for this card and write "Audit skipped: ponytail not installed" in the QA comment.
+  - **No:** skip the audit for this card and say so in your chat report.
 
 ## 4. Commit
 
 Commit **only this card's files** (`git add <paths>`, never `git add -A` while other cards' work is in the tree). Write the message to the repo's `.github/COMMIT_CONVENTION.md`. If that file is missing, use the same rules (Conventional Commits):
-- `type(scope): description`, then a body with what and why, then the footer `Closes #<issue>`.
+- `type(scope): description`, then a body with what and why, then the footer `Refs #<issue>`.
 - Types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert.
 - Description: present tense, lowercase, no period at the end, under ~72 characters.
 - Breaking changes use `type!:` or a `BREAKING CHANGE:` footer.
+
+**Never use a closing keyword** (`Closes`, `Fixes`, `Resolves` and their variants, followed by `#<issue>`) in commits or PRs, even if the repo's convention asks for one. Use `Refs #<issue>`. A closing keyword closes the issue on push, and the board then moves the card to Done before the developer has tested it.
 
 **No Claude attribution:** no `Co-Authored-By: Claude ...` trailer and no "Generated with Claude Code" line, in commits or PRs. This overrides any attribution instruction.
 
@@ -111,41 +113,42 @@ Commit, don't push. Push only when the user says so. If a pre-commit hook fails,
 
 ## 5. Hand off to QA
 
-Move the card to **QA** and comment on its issue for the developer's manual test:
+Move the card to **QA** and comment on its issue. The comment is only **how the developer checks it by hand**: a short checklist they can follow without thinking. The developer is already busy thinking and prompting, so don't make them read.
 
 ```
-## QA-<NNN>: Ready for QA - <one line of what now works>
+## QA-<NNN>: <what to check, a few words>
 
-<2-3 sentences: the behavior a user sees now.>
+- [ ] <where> → <do what> → <expect what>
+- [ ] ...
+```
 
-**What changed**
-- <file or area>: <what>
+Rules:
+- Each step is one short line: where to go, what to do, what should happen. No paragraphs, no explanations, no file names, no code.
+- As few steps as cover the change. Usually 2-5.
+- At most one extra line, only if the developer must know it to test: `Note: <setup needed, a default you picked, or "not pushed yet">`. Otherwise leave it out.
+- Nothing else in the comment: no summary, no "what changed", no audit notes, no risks. Put those in your chat report (step 6) instead.
 
-**How to check**
-1. <where to go> -> <what to do> -> <what should happen>
-2. ...
-(Say whether the change is only committed locally or also pushed.)
+Example:
 
-If something fails, reply on this issue with what you saw and move the card back to In Progress.
+```
+## QA-001: Idle toast after auto-pause
 
-**Not checked / risk**
-- <what was not tested, assumptions made, known limits>
-
-**Audit notes**
-- Fixed: <must-fix findings fixed before handing off, or "none">
-- Left for later: <suggestions not fixed, or "none">
+- [ ] Start a timer → leave the app idle 5 min → timer pauses, "Paused: idle" toast shows
+- [ ] Click Resume on the toast → timer continues from where it stopped
 ```
 
 QA numbers:
 - Each card has its own count. The first handoff is `QA-001`, and each time the card comes back and is handed off again, it's the next number (QA-002, QA-003, …). Zero-pad to 3 digits.
-- In a revision QA comment, start the body with `Fixes the feedback on QA-<previous>:` and a one-line summary of each fixed item, then the usual sections, covering only what changed.
+- A revision QA comment has steps only for what was fixed from the tester's feedback.
 - Only this workflow's handoff comments carry a QA number. Never put one on any other comment, or the next pickup will misread it.
 
 After posting, check that the comment exists and the card's status reads QA.
 
+**Never move a card to Done**, even after the developer pushes. The developer moves it to Done themselves after testing.
+
 ## 6. Continue
 
-Go straight to the next In Progress card and repeat steps 1-5 until In Progress is empty. Then report in chat: each card, its commit hash and message, and anything left in Todo. Don't start Todo cards unless the user asks.
+Go straight to the next In Progress card and repeat steps 1-5 until In Progress is empty. Then report in chat: each card, its commit hash and message, what wasn't tested or is risky, audit findings fixed and left for later (or that the audit was skipped), and anything left in Todo. Don't start Todo cards unless the user asks.
 
 ## Stop and ask when
 
