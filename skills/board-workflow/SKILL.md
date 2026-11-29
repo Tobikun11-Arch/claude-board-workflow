@@ -123,9 +123,10 @@ Move the card to **QA** and comment on its issue. The comment is only **how the 
 ```
 
 Rules:
-- Each step is one short line: where to go, what to do, what should happen. No paragraphs, no explanations, no file names, no code.
-- As few steps as cover the change. Usually 2-5.
-- At most one extra line, only if the developer must know it to test: `Note: <setup needed, a default you picked, or "not pushed yet">`. Otherwise leave it out.
+- Each step is one short line: where to go, what to do, what should happen. No paragraphs, no explanations, no source file names, no code.
+- As few steps as cover the change. Usually 2-5. Test what a user sees, not internals (no DB fields, no raw API calls unless there's no screen for it).
+- **Setup first, if testing needs any** (env keys, a seed script, a test account): put it in a `**Setup**` list above the checks. Make it copy-paste easy: say where to get the value (the exact place in the dashboard or the test value to use), which env file to paste it into, the exact line to paste, and what to restart. Env file names and variable names are fine here.
+- At most one extra line, only if the developer must know it to test: `Note: <a default you picked, or "not pushed yet">`. Otherwise leave it out.
 - Nothing else in the comment: no summary, no "what changed", no audit notes, no risks. Put those in your chat report (step 6) instead.
 
 Example:
@@ -135,6 +136,22 @@ Example:
 
 - [ ] Start a timer → leave the app idle 5 min → timer pauses, "Paused: idle" toast shows
 - [ ] Click Resume on the toast → timer continues from where it stopped
+```
+
+Example with setup:
+
+```
+## QA-001: CAPTCHA on checkout
+
+**Setup** (Cloudflare test keys, they always pass)
+- [ ] Paste in `backend/.env`: `TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA`
+- [ ] Paste in `frontend/.env.local`: `NEXT_PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA`
+- [ ] Restart backend and frontend
+
+**Check**
+- [ ] Open checkout → CAPTCHA box shows → place order → order goes through
+
+Note: real keys are in Cloudflare dashboard → Turnstile → Add site → copy Site Key and Secret Key.
 ```
 
 QA numbers:
