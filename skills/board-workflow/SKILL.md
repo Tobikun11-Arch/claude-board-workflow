@@ -69,18 +69,40 @@ Everywhere below, **In Progress** and **QA** mean the mapped statuses for this b
 
 Take the **top card in In Progress**. Open its issue and read the description and **every comment, oldest to newest**, before writing any code.
 
-Comments come in two kinds:
+Comments come in three kinds:
 - **QA comments** are this workflow's handoffs. Their title starts with a QA number, like `## QA-001: Idle toast after auto-pause`.
-- **Comments without a QA number** come from a tester, the user or a teammate.
+- **Question comments** are this workflow's open questions. Their title starts with `## Question:` (see "Card questions" below).
+- **Other comments** come from a tester, the user or a teammate.
+
+**Waiting on a question?** If the card's latest Question comment has no other comment after it, the question is still unanswered. Skip the card and take the next one. If someone replied after it, that reply is the answer: use it, and if you stashed work for this card, restore it (`git stash list`, then `git stash pop` the entry named `board #<issue>`).
 
 The comments decide what kind of pickup this is:
 
-- **New card:** there's no QA comment yet. Do the whole task. Comments without a QA number are extra instructions for it.
-- **Returned from QA (revision):** there's at least one QA comment. Find the **latest** one, say QA-002. The comments without a QA number posted after it are the tester's feedback: what failed or what needs changing. Fix **only that**. The rest of the task is already done and committed, so don't redo it. If the feedback is unclear, or no comment came after the latest QA comment, ask the user what failed before changing anything.
+- **New card:** there's no QA comment yet. Do the whole task. Other comments (and answers to Question comments) are extra instructions for it.
+- **Returned from QA (revision):** there's at least one QA comment. Find the **latest** one, say QA-002. The other comments posted after it are the tester's feedback: what failed or what needs changing. Fix **only that**. The rest of the task is already done and committed, so don't redo it. If the feedback is unclear, or no comment came after the latest QA comment, ask what failed (see "Card questions") before changing anything.
 
 In a revision, the commit (step 4) is a `fix` for what the tester reported, for example `fix(timer): show idle toast after auto-pause` with `QA-002 feedback. Refs #2` in the body. The next QA comment (step 5) gets the next number, QA-003, and covers only the fixes.
 
-If the card's ask is too vague to build without guessing something that matters (behavior, data loss, money), ask one short question first. Otherwise pick the sensible default and put it on the QA comment's `Note:` line.
+If the card's ask is too vague to build without guessing something that matters (behavior, data loss, money), ask one short question first (see "Card questions"). Otherwise pick the sensible default and put it on the QA comment's `Note:` line.
+
+### Card questions: ask on the card, wait a minute, move on
+
+When a card needs an answer from the user or developer (unclear task, a decision only they can make, missing access or keys, a fix that would go beyond the card), don't block the whole run on it:
+
+1. **Post it on the card's issue**, short and easy to answer:
+   ```
+   ## Question: <a few words>
+
+   - <what you need to know or need from them, one line each>
+   - Options: <A> / <B> (if there are clear choices)
+
+   Reply here and I'll pick this card up again.
+   ```
+2. **Ask it in chat too**, in one line, with the card number.
+3. **Wait about a minute**, then check for an answer: a reply in chat, or a new comment on the issue after your question (`gh issue view <n> --repo <owner>/<repo> --comments`).
+   - **Answered:** carry on with the card.
+   - **No answer:** leave the card in In Progress and go to the next card. If you already changed files for it, put them aside so they don't mix into the next card's commit: `git stash push -m "board #<n>: waiting on question" -- <this card's files>`.
+4. Don't post the same question twice. An unanswered Question comment already marks the card as waiting.
 
 ## 2. Execute
 
@@ -165,10 +187,11 @@ After posting, check that the comment exists and the card's status reads QA.
 
 ## 6. Continue
 
-Go straight to the next In Progress card and repeat steps 1-5 until In Progress is empty. Then report in chat: each card, its commit hash and message, what wasn't tested or is risky, audit findings fixed and left for later (or that the audit was skipped), and anything left in Todo. Don't start Todo cards unless the user asks.
+Go straight to the next In Progress card and repeat steps 1-5 until every In Progress card is either handed off to QA or waiting on a question. Then report in chat: each card, its commit hash and message, what wasn't tested or is risky, audit findings fixed and left for later (or that the audit was skipped), **cards waiting on a question and what each one needs**, and anything left in Todo. Don't start Todo cards unless the user asks.
 
-## Stop and ask when
+## Stop the whole run and ask when
 
 - `gh` is missing, signed out, or lacks the `project` scope (see the GitHub CLI check), or the board can't be opened with it.
-- Two cards conflict, or a card needs a decision only the user can make.
-- A check fails and the fix would go beyond the card's scope.
+- The board itself is unclear (step 0).
+
+Anything about a single card (unclear task, a decision only the user can make, two cards that conflict, a check whose fix goes beyond the card) is a card question: ask on the card, wait a minute, move on.
