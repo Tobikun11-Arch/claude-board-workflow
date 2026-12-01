@@ -8,7 +8,7 @@ description: Work through a GitHub Projects board, one In Progress card at a tim
 The tasks for a project live on its GitHub Projects board. The usual columns are Todo, In Progress, QA and Done; step 0 maps other names. Cards are issues in the project's repo.
 
 ```
-In Progress column -> pick top card -> execute -> ponytail audit (fix must-fix findings) -> commit -> move to QA + comment -> next card
+In Progress column -> pick top card -> execute + test -> ponytail audit (fix must-fix findings) -> commit -> move to QA + comment -> next card
 ```
 
 ## Before anything: GitHub CLI check
@@ -108,6 +108,19 @@ When a card needs an answer from the user or developer (unclear task, a decision
 
 Do the task in the repo. Follow the repo's own instructions (CLAUDE.md, AGENTS.md). Run its typecheck, lint and tests for the touched area. Never weaken or skip a check to make it pass.
 
+**No code comments.** Don't add comments to the code you write for a card: no explaining lines, no TODOs, no section headers. Clear names and the tests carry the meaning. Leave existing comments as they are.
+
+### Tests
+
+If the card changes behavior, write tests from the card's expected result before handing off:
+
+- Use the test runner the repo already has (Jest, Vitest, pytest, Playwright, …). Put the tests where the repo keeps its tests and follow their style.
+- If the repo has no test setup, don't install one. Ask on the card (see "Card questions").
+- Each test must check real behavior and fail if the feature breaks. No tests that pass trivially.
+- Run only the tests for the touched area. If they fail, fix the code and run them again, up to 3 tries. Still red: post a card question with the failure, stash the card's work and move on. Never commit red tests.
+- Never weaken, skip or delete an existing test to get green. If an existing test truly has to change because the card changed the behavior it checks, change it and flag it on the QA comment's `Note:` line.
+- Cards that don't change behavior (copy, styling, config) need no new tests. Just run the existing checks.
+
 ## 3. Audit before handing off
 
 Run the **ponytail-audit** skill (from the ponytail plugin) scoped to what this card touched: the changed files plus their callers, not the whole repo.
@@ -121,7 +134,7 @@ Run the **ponytail-audit** skill (from the ponytail plugin) scoped to what this 
 
 ## 4. Commit
 
-Commit **only this card's files** (`git add <paths>`, never `git add -A` while other cards' work is in the tree). Write the message to the repo's `.github/COMMIT_CONVENTION.md`. If that file is missing, use the same rules (Conventional Commits):
+Commit only when the card's tests pass. Commit **only this card's files**, its new tests included (`git add <paths>`, never `git add -A` while other cards' work is in the tree). Write the message to the repo's `.github/COMMIT_CONVENTION.md`. If that file is missing, use the same rules (Conventional Commits):
 - `type(scope): description`, then a body with what and why, then the footer `Refs #<issue>`.
 - Types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert.
 - Description: present tense, lowercase, no period at the end, under ~72 characters.
@@ -140,6 +153,8 @@ Move the card to **QA** and comment on its issue. The comment is only **how the 
 ```
 ## QA-<NNN>: <what to check, a few words>
 
+Tests: <N new, N passed (runner)>
+
 - [ ] <where> → <do what> → <expect what>
 - [ ] ...
 ```
@@ -148,13 +163,16 @@ Rules:
 - Each step is one short line: where to go, what to do, what should happen. No paragraphs, no explanations, no source file names, no code.
 - As few steps as cover the change. Usually 2-5. Test what a user sees, not internals (no DB fields, no raw API calls unless there's no screen for it).
 - **Setup first, if testing needs any** (env keys, a seed script, a test account): put it in a `**Setup**` list above the checks. Make it copy-paste easy: say where to get the value (the exact place in the dashboard or the test value to use), which env file to paste it into, the exact line to paste, and what to restart. Env file names and variable names are fine here.
-- At most one extra line, only if the developer must know it to test: `Note: <a default you picked, or "not pushed yet">`. Otherwise leave it out.
+- The `Tests:` line is one line of counts. Leave it out if the card needed no new tests.
+- At most one extra line, only if the developer must know it to test: `Note: <a default you picked, an existing test you changed and why, or "not pushed yet">`. Otherwise leave it out.
 - Nothing else in the comment: no summary, no "what changed", no audit notes, no risks. Put those in your chat report (step 6) instead.
 
 Example:
 
 ```
 ## QA-001: Idle toast after auto-pause
+
+Tests: 3 new, 21 passed (Jest)
 
 - [ ] Start a timer → leave the app idle 5 min → timer pauses, "Paused: idle" toast shows
 - [ ] Click Resume on the toast → timer continues from where it stopped
@@ -187,7 +205,7 @@ After posting, check that the comment exists and the card's status reads QA.
 
 ## 6. Continue
 
-Go straight to the next In Progress card and repeat steps 1-5 until every In Progress card is either handed off to QA or waiting on a question. Then report in chat: each card, its commit hash and message, what wasn't tested or is risky, audit findings fixed and left for later (or that the audit was skipped), **cards waiting on a question and what each one needs**, and anything left in Todo. Don't start Todo cards unless the user asks.
+Go straight to the next In Progress card and repeat steps 1-5 until every In Progress card is either handed off to QA or waiting on a question. Then run the repo's full test suite once. If something breaks outside the cards' tests, don't revert anything; put it in the report. Then report in chat: each card, its commit hash and message, its test counts, the full-suite result, any existing tests changed, what wasn't tested or is risky, audit findings fixed and left for later (or that the audit was skipped), **cards waiting on a question and what each one needs**, and anything left in Todo. Don't start Todo cards unless the user asks.
 
 ## Stop the whole run and ask when
 
