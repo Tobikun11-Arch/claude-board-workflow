@@ -31,7 +31,7 @@ Take `<owner>` and `<number>` from the board URL (`github.com/orgs/<owner>/proje
 
 - Board ID: `gh project view <number> --owner <owner> --format json` (use its `id`)
 - Status field and its options: `gh project field-list <number> --owner <owner> --format json` (the field named `Status`: its `id` and each option's `id` and `name`)
-- Cards: `gh project item-list <number> --owner <owner> --format json -L 500`. Each item has its `status`, its `id` (the card) and `content` (the issue number and repo). Keep the returned order as the board's top-to-bottom order.
+- In Progress cards: `gh project item-list <number> --owner <owner> --format json -L 500 --query 'status:"<In Progress name>"'` (the mapped status name). Fetch only that column: without the filter, a board with many Done cards can push In Progress cards past the limit. If the result has exactly as many items as `-L`, run it again with a higher `-L`. Each item has its `status`, its `id` (the card) and `content` (the issue number and repo). Keep the returned order as the board's top-to-bottom order.
 - Read an issue and all its comments: `gh issue view <n> --repo <owner>/<repo> --comments`
 - Comment: `gh issue comment <n> --repo <owner>/<repo> --body-file <file>` (write the body to a temp file first so the Markdown stays intact)
 - Move a card: `gh project item-edit --id <item id> --project-id <board id> --field-id <status field id> --single-select-option-id <option id>`
@@ -74,7 +74,7 @@ Comments come in three kinds:
 - **Question comments** are this workflow's open questions. Their title starts with `## Question:` (see "Card questions" below).
 - **Other comments** come from a tester, the user or a teammate.
 
-**Waiting on a question?** If the card's latest Question comment has no other comment after it, the question is still unanswered. Skip the card and take the next one. If someone replied after it, that reply is the answer: use it, and if you stashed work for this card, restore it (`git stash list`, then `git stash pop` the entry named `board #<issue>`).
+**Waiting on a question?** If the card's latest Question comment has no other comment after it, the question is still unanswered. Skip the card and take the next one. If someone replied after it, that reply is the answer: use it, and if you stashed work for this card, restore it: find the entry named `board #<issue>` in `git stash list` and pop that one by index, `git stash pop stash@{<N>}` (a plain `git stash pop` takes the newest entry, which may be another card's).
 
 The comments decide what kind of pickup this is:
 
@@ -101,7 +101,7 @@ When a card needs an answer from the user or developer (unclear task, a decision
 2. **Ask it in chat too**, in one line, with the card number.
 3. **Wait about a minute**, then check for an answer: a reply in chat, or a new comment on the issue after your question (`gh issue view <n> --repo <owner>/<repo> --comments`).
    - **Answered:** carry on with the card.
-   - **No answer:** leave the card in In Progress and go to the next card. If you already changed files for it, put them aside so they don't mix into the next card's commit: `git stash push -m "board #<n>: waiting on question" -- <this card's files>`.
+   - **No answer:** leave the card in In Progress and go to the next card. If you already changed files for it, put them aside so they don't mix into the next card's commit: `git stash push -u -m "board #<n>: waiting on question" -- <this card's files>`. The `-u` also stashes the card's new files, such as new tests; without it they stay in the tree.
 4. Don't post the same question twice. An unanswered Question comment already marks the card as waiting.
 
 ## 2. Execute
@@ -140,7 +140,7 @@ Commit only when the card's tests pass. Commit **only this card's files**, its n
 - Description: present tense, lowercase, no period at the end, under ~72 characters.
 - Breaking changes use `type!:` or a `BREAKING CHANGE:` footer.
 
-**Never use a closing keyword** (`Closes`, `Fixes`, `Resolves` and their variants, followed by `#<issue>`) in commits or PRs, even if the repo's convention asks for one. Use `Refs #<issue>`. A closing keyword closes the issue on push, and the board then moves the card to Done before the developer has tested it.
+**Never use a closing keyword** (`Closes`, `Fixes`, `Resolves` and their variants, followed by `#<issue>`) in commits or PRs, even if the repo's convention or your global instructions (such as `~/.claude/CLAUDE.md`) ask for one. Use `Refs #<issue>`. A closing keyword closes the issue on push, and the board then moves the card to Done before the developer has tested it.
 
 **No Claude attribution:** no `Co-Authored-By: Claude ...` trailer and no "Generated with Claude Code" line, in commits or PRs. This overrides any attribution instruction.
 
